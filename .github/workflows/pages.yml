@@ -1,0 +1,102 @@
+name: Build and deploy img2pixel web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      softlk_ref:
+        description: "SoftLK-tools commit, branch or tag to build (blank = the pinned commit below)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Pull requests cancel their own older runs; deployments queue and never cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  WASI_SDK_VERSION: "35"
+  SOFTLK_REPO: Captain4LK/SoftLK-tools
+  # Tested commit. Bump it (or run the workflow by hand with softlk_ref) to pick up upstream changes.
+  SOFTLK_REF: 783b808a14fa50228bac0d9f2c7f948ce325e378
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      - name: Check out SoftLK-tools
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SOFTLK_REPO }}
+          ref: ${{ inputs.softlk_ref || env.SOFTLK_REF }}
+          path: .softlk
+
+      - name: Cache wasi-sdk
+        id: cache-wasi
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/wasi-sdk
+          key: wasi-sdk-${{ env.WASI_SDK_VERSION }}-x86_64-linux
+
+      - name: Install wasi-sdk ${{ env.WASI_SDK_VERSION }}
+        if: steps.cache-wasi.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wasi-sdk"
+          curl -fsSL --retry 3 \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_SDK_VERSION}/wasi-sdk-${WASI_SDK_VERSION}.0-x86_64-linux.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/wasi-sdk" --strip-components=1
+
+      - name: Build img2pixel.wasm
+        env:
+          WASI_SDK: ${{ runner.temp }}/wasi-sdk
+          SRC: ${{ github.workspace }}/.softlk
+        run: sh build.sh
+
+      - name: Smoke test
+        run: node test/smoke.js
+
+      - name: Assemble page
+        run: python3 assemble.py
+
+      - name: Collect site files
+        run: |
+          mkdir -p _site
+          cp dist/index.html dist/img2pixel.wasm _site/
+          echo "Built from ${SOFTLK_REPO}@$(git -C .softlk rev-parse --short HEAD) with wasi-sdk ${WASI_SDK_VERSION}" >> "$GITHUB_STEP_SUMMARY"
+          ls -l _site >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload page
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Upload build for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: img2pixel-web
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

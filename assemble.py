@@ -1,0 +1,10 @@
+import base64,json,sys,os
+H=os.path.dirname(os.path.abspath(__file__))
+r=lambda f:open(os.path.join(H,f)).read()
+s=r('index.src.html')
+core,job=r('core.js'),r('job.js')
+s=s.replace('/*CORE_JS*/',core).replace('/*JOB_JS*/',job)
+s=s.replace('/*WASM_B64*/',base64.b64encode(open(os.path.join(H,'dist/img2pixel.wasm'),'rb').read()).decode())
+s=s.replace('/*PALETTES*/',r('palettes.json')).replace('/*DEFAULTS*/',r('defaults_nopal.json'))
+open(os.path.join(H,'dist/index.html'),'w').write(s)
+print('dist/index.html',len(s))

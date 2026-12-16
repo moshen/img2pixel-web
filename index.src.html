@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>img2pixel web</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working tool, quiet and exact; the pixels are the show.
+   IDEA: a sprite sheet on a cutting mat - every result laid out on a transparency grid.
+   PICTURE: the live before/after preview, large, with the current palette as a pixel stripe under the header.
+   COLOUR and TYPE: sweetie-16 - raspberry band, slate ink, paper ground; Pixelify Sans titles, Inter text.
+   LAYOUT: header band; settings column left, preview right; batch sheet below; stacks to preview, settings, batch. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4f4,#1a1c2c);--panel:light-dark(#fff,#262b44);--ink:light-dark(#1a1c2c,#f4f4f4);
+--muted:light-dark(#566c86,#94b0c2);--line:light-dark(#d9dde5,#3b4566);--accent:light-dark(#b13e53,#ef7d57);
+--band:#b13e53;--chk1:light-dark(#e9ebef,#2f3552);--chk2:light-dark(#fff,#262b44);--ok:light-dark(#257179,#73eff7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.tab{font-family:"Pixelify Sans",Inter,sans-serif;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-bottom:22px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
+header p{margin:6px 0 0;max-width:60ch;opacity:.92}
+.stripe{display:flex;height:12px}.stripe i{flex:1}
+button,.btn,select,input[type=number]{font:inherit;font-size:15px;min-height:44px;border-radius:8px}
+button,.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+header button:hover{border-color:#fff;background:rgba(255,255,255,.12)}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.work{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{flex:1;border:0;border-radius:0;background:none;min-height:48px;font-size:16px;color:var(--muted);border-bottom:3px solid transparent;padding:0 10px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.ctl{padding:14px 18px 18px;display:grid;gap:14px}
+.row label,.lbl{display:block;font-size:14px;font-weight:500;margin-bottom:2px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+input[type=number]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;text-align:right}
+select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;justify-content:center;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.hint{font-size:13px;color:var(--muted);margin:2px 0 0}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(18px,1fr));gap:2px;border:1px solid var(--line);padding:4px;border-radius:6px;max-height:180px;overflow:auto}
+.sw i{aspect-ratio:1;display:block;border-radius:2px}
+.stage{display:grid;gap:12px}
+.views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+.view{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:clamp(220px,38vw,460px);
+background:repeating-conic-gradient(var(--chk1) 0 25%,var(--chk2) 0 50%) 0 0/20px 20px}
+.view img,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.view .tag{position:absolute;left:10px;top:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;z-index:1}
+.view.busy::after{content:"";position:absolute;right:12px;top:12px;width:14px;height:14px;background:var(--accent);animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.info{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted);justify-content:space-between}
+.info b{color:var(--ink);font-weight:600;white-space:nowrap}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--panel)}
+.drop strong{font-size:17px}
+body.dragging .drop{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.overlay{position:fixed;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--band) 82%,transparent);color:#fff;z-index:9;font:700 clamp(28px,5vw,44px) "Pixelify Sans",sans-serif;pointer-events:none}
+body.dragging .overlay{display:grid}
+.batchhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h2{font-size:28px;line-height:1.1;margin:0}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card.sel{outline:3px solid var(--accent);outline-offset:-1px}
+.thumb{aspect-ratio:1;background:repeating-conic-gradient(var(--chk1) 0 25%,var(--chk2) 0 50%) 0 0/14px 14px;border:0;border-radius:0;padding:0;position:relative;display:block;width:100%;min-height:0}
+.thumb img{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;image-rendering:pixelated}
+.thumb.pending img{opacity:.35;image-rendering:auto}
+.meta{padding:8px 10px 10px;display:grid;gap:6px}
+.name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;align-items:center}
+.st button{min-height:36px;padding:0 10px;font-size:13px}
+.st .err{color:var(--accent)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:28px;text-align:center;color:var(--muted)}
+footer{font-size:14px;color:var(--muted)}footer a{color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;z-index:10;display:none;max-width:90vw}
+input[type=file]{display:none}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+@media(max-width:600px){.views{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.view{height:200px}.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media(prefers-reduced-motion:reduce){.view.busy::after{animation:none}.prog i{transition:none}}
+</style>
+</head>
+<body>
+<div class="overlay">Drop to convert</div>
+<header class="band"><div class="wrap">
+  <div><h1>img2pixel, in your browser</h1>
+  <p>Turn whole folders of images into pixel art with SLK_img2pixel's engine compiled to WebAssembly. Nothing is uploaded; every image stays on this device.</p></div>
+  <div class="actions">
+    <button id="bPresetIn" type="button">Import preset</button>
+    <button id="bPresetOut" type="button">Export preset</button>
+    <button id="bReset" type="button">Reset settings</button>
+  </div>
+</div></header>
+<div class="stripe" id="stripe" aria-hidden="true"></div>
+
+<main class="band"><div class="wrap work">
+  <section class="panel" aria-label="Settings">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="ctl" id="ctl"></div>
+  </section>
+  <section class="stage" aria-label="Preview">
+    <div class="views">
+      <div class="view"><span class="tag">Original</span><img id="vIn" alt="Original image"></div>
+      <div class="view" id="vOutBox"><span class="tag">Pixel art</span><canvas id="vOut" width="1" height="1" aria-label="Converted image"></canvas></div>
+    </div>
+    <div class="info"><span id="infoName">Sample scene · drop your own images to replace it</span><span id="infoDims"></span></div>
+    <div class="drop">
+      <div><strong>Drop images or whole folders anywhere</strong><p class="hint">PNG, JPEG, WebP, GIF (first frame), BMP, AVIF. You can also paste.</p></div>
+      <div class="actions"><button class="primary" id="bAdd" type="button">Choose images</button><button id="bAddDir" type="button">Choose folder</button></div>
+    </div>
+  </section>
+</div></main>
+
+<section class="band" style="padding-top:0" aria-label="Batch"><div class="wrap">
+  <div class="batchhead">
+    <div><h2 id="bTitle">Batch</h2><p class="hint" id="bSub">Every image gets the settings above. Changing a setting marks finished images as outdated.</p></div>
+    <div class="actions">
+      <button class="primary" id="bRun" type="button" disabled>Convert all</button>
+      <button id="bZip" type="button" disabled>Download ZIP</button>
+      <button id="bClear" type="button" disabled>Clear</button>
+    </div>
+  </div>
+  <div class="prog"><i id="prog"></i></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">No images yet. Drop a stack of them here and they convert straight away.</div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">
+  Engine: <a href="https://github.com/Captain4LK/SoftLK-tools">SLK_img2pixel</a> by Captain4LK (CC0), compiled with wasi-sdk. Output matches the desktop command-line build pixel for pixel. Presets are interchangeable with the desktop app.
+</div></footer>
+
+<input type="file" id="fFiles" multiple accept="image/*">
+<input type="file" id="fDir" webkitdirectory multiple>
+<input type="file" id="fPreset" accept=".json,application/json">
+<input type="file" id="fPal" accept=".pal,.hex,.gpl,.txt,image/*">
+<div class="toast" id="toast" role="status"></div>
+
+<script type="text/plain" id="workerSrc">
+/*CORE_JS*/
+/*JOB_JS*/
+var core = null;
+self.onmessage = async function (e) {
+  var m = e.data;
+  try {
+    if (m.type === "init") { core = await SLK_create(m.module); self.postMessage({ id: m.id, ok: true }); return; }
+    var r = await slkJob(core, m);
+    self.postMessage({ id: m.id, ok: true, r: r }, r.pixels ? [r.pixels.buffer] : []);
+  } catch (err) { self.postMessage({ id: m.id, ok: false, err: String(err && err.message || err) }); }
+};
+</script>
+<script>
+/*CORE_JS*/
+/*JOB_JS*/
+</script>
+<script>
+{
+const WASM_B64 = "/*WASM_B64*/";
+const PALS = /*PALETTES*/;
+const DEF = /*DEFAULTS*/;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hex2u = h => (parseInt(h.slice(0,2),16) | parseInt(h.slice(2,4),16)<<8 | parseInt(h.slice(4,6),16)<<16 | 255<<24) >>> 0;
+const u2css = u => "rgb(" + (u&255) + "," + (u>>>8&255) + "," + (u>>>16&255) + ")";
+const palFrom = s => Array.from({length: s.length/6}, (_, i) => hex2u(s.substr(i*6, 6)));
+const pad256 = a => { const o = a.slice(0, 256); while (o.length < 256) o.push(0); return o; };
+const freshSettings = () => ({...DEF, dither_palette: pad256(palFrom(PALS[0][1])), dither_palette_colors: PALS[0][1].length/6});
+const freshWeb = () => ({keepAspect: true, scale: 1, gen: false, palName: PALS[0][0]});
+let S = freshSettings(), W = freshWeb();
+try { const j = JSON.parse(localStorage.getItem("slk-web") || "null"); if (j) { Object.assign(S, j.S); Object.assign(W, j.W); } } catch (e) {}
+const persist = () => { try { localStorage.setItem("slk-web", JSON.stringify({S, W})); } catch (e) {} };
+
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", 3200); }
+
+/* ---------- settings UI ---------- */
+const DITHER = ["None","Bayer 8x8","Bayer 4x4","Bayer 2x2","Cluster 8x8","Cluster 4x4","Floyd-Steinberg","Floyd-Steinberg 2","Median-Cut","Bayer 5x5","Bayer 3x3","Stucki","Burkes","Sierra","Sierra Two-Row","Sierra Lite","PicoCAD"];
+const DIST = ["RGB euclidian","RGB weighted","RGB redmean","CIE76","CIE94","CIEDE2000"];
+const TABS = [
+ ["size","Size",[
+  {k:"scale_relative",t:"seg",l:"Output size",o:[["Fixed width",false],["Divide by",true]]},
+  {k:"size_absolute_x",l:"Width (px)",min:1,max:512,show:()=>!S.scale_relative},
+  {k:"keepAspect",web:1,t:"check",l:"Keep each image's aspect ratio",show:()=>!S.scale_relative},
+  {k:"size_absolute_y",l:"Height (px)",min:1,max:512,show:()=>!S.scale_relative&&!W.keepAspect},
+  {k:"size_relative_x",l:"Divide width by",min:1,max:32,show:()=>S.scale_relative},
+  {k:"size_relative_y",l:"Divide height by",min:1,max:32,show:()=>S.scale_relative},
+  {k:"sample_mode",t:"sel",l:"Sampling",o:["Nearest","Bilinear","Bicubic","Lanczos","Cluster"]},
+  {k:"x_offset",l:"Sample offset X",min:0,max:1,step:.01},
+  {k:"y_offset",l:"Sample offset Y",min:0,max:1,step:.01},
+  {k:"blur_amount",l:"Blur",min:0,max:32,step:.0625},
+  {k:"sharp_amount",l:"Sharpen",min:0,max:1,step:.01}]],
+ ["dither","Dither",[
+  {k:"dither_dither_mode",t:"sel",l:"Dither mode",o:DITHER},
+  {k:"dither_dither_amount",l:"Dither amount",min:0,max:1,step:.01},
+  {k:"dither_target_colors",l:"Target colors",min:1,max:256,show:()=>S.dither_dither_mode==8,hint:"Used by Median-Cut."},
+  {k:"dither_color_dist",t:"sel",l:"Color distance",o:DIST,hint:"CIE94 and CIEDE2000 are slowest but most faithful."},
+  {k:"dither_alpha_threshold",l:"Alpha threshold",min:0,max:255,hint:"Pixels less opaque than this become transparent."}]],
+ ["palette","Palette",null],
+ ["color","Color",[
+  {k:"brightness",l:"Brightness",min:-1,max:1,step:.01},
+  {k:"contrast",l:"Contrast",min:0,max:5,step:.01},
+  {k:"saturation",l:"Saturation",min:0,max:5,step:.01},
+  {k:"hue",l:"Hue shift (°)",min:-180,max:180},
+  {k:"gamma",l:"Gamma",min:0,max:5,step:.01},
+  {k:"tint_red",l:"Tint red",min:0,max:255},
+  {k:"tint_green",l:"Tint green",min:0,max:255},
+  {k:"tint_blue",l:"Tint blue",min:0,max:255}]],
+ ["output","Output",[
+  {k:"scale",web:1,l:"Upscale saved PNGs (×)",min:1,max:16,hint:"Nearest-neighbour, so pixels stay crisp. Preview is unaffected."}]]
+];
+let tab = "size";
+const get = c => c.web ? W[c.k] : S[c.k];
+function ctlHTML(c, i) {
+  const id = "c_" + c.k, v = get(c), hint = c.hint ? `<p class="hint">${c.hint}</p>` : "";
+  if (c.t === "seg") return `<div class="row"><span class="lbl">${c.l}</span><div class="seg">${c.o.map(([l, val], j) =>
+    `<button type="button" data-k="${c.k}" data-j="${j}" aria-pressed="${v === val}">${l}</button>`).join("")}</div>${hint}</div>`;
+  if (c.t === "sel") return `<div class="row"><label for="${id}">${c.l}</label><select id="${id}" data-k="${c.k}">${c.o.map((l, j) =>
+    `<option value="${j}"${j == v ? " selected" : ""}>${l}</option>`).join("")}</select>${hint}</div>`;
+  if (c.t === "check") return `<label class="check"><input type="checkbox" id="${id}" data-k="${c.k}"${v ? " checked" : ""}>${c.l}</label>`;
+  const st = c.step || 1;
+  return `<div class="row"><label for="${id}">${c.l}</label><div class="pair"><input type="range" id="${id}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${st}" value="${v}">
+    <input type="number" aria-label="${c.l}" data-k="${c.k}" min="${c.min}" step="${st}" value="${+(+v).toFixed(4)}"></div>${hint}</div>`;
+}
+const allCtl = () => TABS.flatMap(t => t[2] || []);
+const findCtl = k => allCtl().find(c => c.k === k);
+function palHTML() {
+  const n = S.dither_palette_colors, cols = (W.gen && genPal ? genPal : S.dither_palette).slice(0, n);
+  return `<div class="row"><label for="c_pal">Palette</label><select id="c_pal">${PALS.map(p => `<option${p[0] === W.palName ? " selected" : ""}>${esc(p[0])}</option>`).join("")}
+    ${PALS.some(p => p[0] === W.palName) ? "" : `<option selected>${esc(W.palName)}</option>`}</select></div>
+  <div class="actions"><button type="button" id="bPal">Import palette file</button><button type="button" id="bGenNow">Build from preview</button></div>
+  <p class="hint">Import .pal, .hex, .gpl or an image of swatches. “Build from preview” runs k-means on the current preview image.</p>
+  <div class="row"><span class="lbl">Palette source</span><div class="seg"><button type="button" data-gen="0" aria-pressed="${!W.gen}">Fixed palette</button><button type="button" data-gen="1" aria-pressed="${W.gen}">New per image</button></div>
+  ${W.gen ? `<p class="hint">Each image gets its own palette from k-means clustering (like the desktop app's --gen).</p>` : ""}</div>
+  ${ctlHTML({k:"dither_palette_colors",l:W.gen ? "Colors per image" : "Colors used",min:1,max:256})}
+  ${W.gen ? `<label class="check"><input type="checkbox" id="c_kpp" data-k="kmeanspp"${S.kmeanspp ? " checked" : ""}>Use k-means++ seeding</label>` : ""}
+  <div class="sw" aria-label="Palette swatches">${cols.map(u => `<i style="background:${u2css(u)}"></i>`).join("")}</div>`;
+}
+function render() {
+  $("tabs").innerHTML = TABS.map(t => `<button class="tab" role="tab" type="button" data-tab="${t[0]}" aria-selected="${t[0] === tab}">${t[1]}</button>`).join("");
+  const t = TABS.find(t => t[0] === tab);
+  $("ctl").innerHTML = t[2] ? t[2].filter(c => !c.show || c.show()).map(ctlHTML).join("") : palHTML();
+  stripe();
+}
+function stripe() {
+  const cols = (W.gen && genPal ? genPal : S.dither_palette).slice(0, Math.min(64, S.dither_palette_colors));
+  $("stripe").innerHTML = cols.map(u => `<i style="background:${u2css(u)}"></i>`).join("");
+}
+function changed(rerender) { ver++; markOutdated(); schedulePreview(); persist(); rerender ? render() : stripe(); }
+function setVal(k, v, rerender) { const c = findCtl(k); if (c && c.web) W[k] = v; else S[k] = v; changed(rerender); }
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); } });
+$("ctl").addEventListener("input", e => {
+  const el = e.target, k = el.dataset.k; if (!k) return;
+  if (el.type === "checkbox") return setVal(k, el.checked, true);
+  if (el.tagName === "SELECT") return setVal(k, +el.value, true);
+  let v = +el.value; if (!isFinite(v)) return;
+  const c = findCtl(k) || {min:1, max:256};
+  if (el.type === "number") v = Math.max(c.min, Math.min(k.startsWith("size_absolute") ? 4096 : c.max, v));
+  const sib = el.closest(".pair").querySelector(el.type === "range" ? "input[type=number]" : "input[type=range]");
+  sib.value = el.type === "range" ? +v.toFixed(4) : v;
+  setVal(k, v, false);
+});
+$("ctl").addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "c_pal") { const p = PALS.find(p => p[0] === el.value); if (p) { S.dither_palette = pad256(palFrom(p[1])); S.dither_palette_colors = p[1].length/6; W.palName = p[0]; changed(true); } }
+  if (el.dataset.k === "dither_palette_colors") render();
+});
+$("ctl").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.j != null) { const c = findCtl(b.dataset.k); setVal(b.dataset.k, c.o[+b.dataset.j][1], true); }
+  if (b.dataset.gen != null) { W.gen = b.dataset.gen === "1"; genPal = null; changed(true); }
+  if (b.id === "bPal") $("fPal").click();
+  if (b.id === "bGenNow") buildFromPreview();
+});
+
+/* ---------- palette / preset files ---------- */
+async function parsePalette(file) {
+  const ext = file.name.split(".").pop().toLowerCase(), out = [];
+  if (["pal","hex","gpl","txt"].includes(ext)) {
+    const lines = (await file.text()).split(/\r?\n/);
+    lines.forEach((l, i) => {
+      if (ext === "hex") { const m = l.trim().replace(/^#/, ""); if (/^[0-9a-f]{6}/i.test(m)) out.push(hex2u(m)); return; }
+      if (ext === "pal" && i <= 2) return;
+      if (l.startsWith("#")) return;
+      const p = l.trim().split(/\s+/).map(Number);
+      if (p.length >= 3 && p.slice(0, 3).every(n => Number.isInteger(n) && n >= 0 && n < 256)) out.push((p[0] | p[1]<<8 | p[2]<<16 | 255<<24) >>> 0);
+    });
+  } else {
+    const bmp = await createImageBitmap(file), c = slkCanvas(bmp.width, bmp.height), x = c.getContext("2d");
+    x.drawImage(bmp, 0, 0); const d = x.getImageData(0, 0, bmp.width, bmp.height).data;
+    for (let i = 0; i < d.length && out.length < 256; i += 4) out.push((d[i] | d[i+1]<<8 | d[i+2]<<16 | d[i+3]<<24) >>> 0);
+  }
+  return out.slice(0, 256);
+}
+$("fPal").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const p = await parsePalette(f); if (!p.length) throw 0;
+    S.dither_palette = pad256(p); S.dither_palette_colors = p.length; W.palName = f.name; W.gen = false; changed(true); toast(`Loaded ${p.length} colors from ${f.name}`);
+  } catch (err) { toast("Couldn't read a palette from that file"); }
+});
+$("bPresetIn").onclick = () => $("fPreset").click();
+$("fPreset").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const j = JSON.parse(await f.text());
+    for (const k of Object.keys(DEF)) if (k in j) S[k] = typeof DEF[k] === "boolean" ? !!j[k] : +j[k];
+    if (Array.isArray(j.dither_palette)) S.dither_palette = pad256(j.dither_palette.map(n => n >>> 0));
+    if ("size_absolute_y" in j) W.keepAspect = false;
+    W.palName = f.name + " palette"; W.gen = false;
+    changed(true); toast("Preset loaded: " + f.name);
+  } catch (err) { toast("That file isn't a valid img2pixel preset"); }
+});
+$("bPresetOut").onclick = () => saveFile("img2pixel-preset.json", new Blob([JSON.stringify(S, null, 2)], {type: "application/json"}));
+$("bReset").onclick = () => { S = freshSettings(); W = freshWeb(); genPal = null; changed(true); toast("Settings reset to the desktop app's defaults"); };
+
+/* ---------- saving (artifact downloads capability, or a plain link when self-hosted) ---------- */
+let DL;
+const dlReady = (window.claude && window.claude.use) ? window.claude.use("downloads").then(d => DL = d).catch(() => DL = null) : Promise.resolve(DL = null);
+async function saveFile(name, blob) {
+  await dlReady;
+  if (DL) {
+    try { await DL.save({filename: name, data: blob}); toast("Saved " + name); }
+    catch (e) { if (e && e.code === "declined") return; toast(e && e.code === "host_unavailable" ? "This app can't save files; open the page in a browser" : "Couldn't save: " + (e && e.message || e)); }
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- engine: worker pool with main-thread fallback ---------- */
+const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+let modP = WebAssembly.compile(bytes), seq = 0;
+function makeWorker(mod) {
+  const url = URL.createObjectURL(new Blob([$("workerSrc").textContent], {type: "text/javascript"}));
+  const w = new Worker(url), pend = new Map();
+  w.onmessage = e => { const p = pend.get(e.data.id); pend.delete(e.data.id); e.data.ok ? p.res(e.data.r) : p.rej(new Error(e.data.err)); };
+  w.onerror = e => { for (const p of pend.values()) p.rej(new Error(e.message || "Worker failed")); pend.clear(); };
+  const call = (m, tr) => new Promise((res, rej) => { const id = ++seq; pend.set(id, {res, rej}); w.postMessage({...m, id}, tr || []); });
+  const to = new Promise((_, rej) => setTimeout(() => rej(new Error("Worker didn't start")), 8000));
+  return Promise.race([call({type: "init", module: mod}), to]).then(() => ({run: m => call(m)}));
+}
+async function makeLocal(mod) { const core = await SLK_create(mod); let q = Promise.resolve();
+  return {run: m => (q = q.then(() => slkJob(core, m), () => slkJob(core, m)))}; }
+const nPool = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+const engine = modP.then(async mod => {
+  try { const ws = await Promise.all([makeWorker(mod), ...Array.from({length: nPool}, () => makeWorker(mod))]);
+        return {preview: ws[0], pool: ws.slice(1)}; }
+  catch (e) { console.warn("Workers unavailable, using main thread", e); const l = await makeLocal(mod); return {preview: l, pool: [l]}; }
+});
+engine.catch(e => toast("Couldn't start WebAssembly: " + e.message));
+const jobSettings = () => ({...S, generate_palette: W.gen ? 1 : 0, seed: 1});
+
+/* ---------- preview ---------- */
+let previewBlob = null, previewName = "", previewT, previewBusy = false, previewAgain = false, genPal = null, ver = 1, inUrl = null;
+function setPreview(blob, name) {
+  previewBlob = blob; previewName = name;
+  if (inUrl) URL.revokeObjectURL(inUrl); inUrl = URL.createObjectURL(blob); $("vIn").src = inUrl;
+  $("infoName").textContent = name; runPreview();
+}
+function schedulePreview() { clearTimeout(previewT); previewT = setTimeout(runPreview, 90); }
+async function runPreview() {
+  if (!previewBlob) return;
+  if (previewBusy) { previewAgain = true; return; }
+  previewBusy = true; $("vOutBox").classList.add("busy");
+  try {
+    const e = await engine;
+    const r = await e.preview.run({blob: previewBlob, settings: jobSettings(), keepAspect: W.keepAspect, scale: 1, encode: false, wantPixels: true});
+    const c = $("vOut"); c.width = r.w; c.height = r.h;
+    c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.pixels), r.w, r.h), 0, 0);
+    const u = new Set(new Uint32Array(r.pixels.buffer)); let used = 0; u.forEach(v => { if (v >>> 24) used++; });
+    $("infoDims").innerHTML = `<b>${r.inW} × ${r.inH}</b> → <b>${r.w} × ${r.h} px</b> · <b>${used} colors</b>`;
+    if (W.gen) { genPal = r.palette; if (tab === "palette") render(); else stripe(); }
+  } catch (err) { $("infoDims").textContent = err.message; }
+  previewBusy = false; $("vOutBox").classList.remove("busy");
+  if (previewAgain) { previewAgain = false; runPreview(); }
+}
+async function buildFromPreview() {
+  if (!previewBlob) return;
+  const e = await engine;
+  const r = await e.preview.run({blob: previewBlob, settings: {...jobSettings(), generate_palette: 1}, keepAspect: W.keepAspect, scale: 1, encode: false});
+  S.dither_palette = r.palette.map(n => n >>> 0); W.gen = false; W.palName = "From " + previewName; genPal = null;
+  changed(true); toast(`Built a ${S.dither_palette_colors}-color palette from the preview`);
+}
+function sampleScene() {
+  const c = document.createElement("canvas"); c.width = 480; c.height = 320; const x = c.getContext("2d");
+  let g = x.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, "#29366f"); g.addColorStop(.55, "#e2617a"); g.addColorStop(1, "#ffcd75");
+  x.fillStyle = g; x.fillRect(0, 0, 480, 320);
+  g = x.createRadialGradient(330, 175, 10, 330, 175, 70); g.addColorStop(0, "#fff6d3"); g.addColorStop(.6, "#ffb36b"); g.addColorStop(1, "rgba(255,179,107,0)");
+  x.fillStyle = g; x.beginPath(); x.arc(330, 175, 70, 0, 7); x.fill();
+  [["#9d4c79", 200, 22, .013], ["#5d275d", 228, 16, .021], ["#2a1a40", 262, 12, .03]].forEach(([col, y, a, f], n) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, 320);
+    for (let i = 0; i <= 480; i += 4) x.lineTo(i, y + Math.sin(i * f + n * 2) * a + Math.sin(i * f * 2.7) * a * .4);
+    x.lineTo(480, 320); x.fill();
+  });
+  x.fillStyle = "#1a1c2c";
+  [[40, 270, 46], [70, 276, 34], [400, 268, 52], [436, 278, 36], [150, 284, 28]].forEach(([tx, ty, h]) => { x.beginPath(); x.moveTo(tx, ty - h); x.lineTo(tx + h * .32, ty); x.lineTo(tx - h * .32, ty); x.fill(); });
+  return new Promise(r => c.toBlob(r, "image/png"));
+}
+
+/* ---------- batch ---------- */
+const items = []; let nextId = 1, running = false;
+const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|avif|ico|tiff?)$/i;
+function addFiles(list) {
+  const fresh = list.filter(f => (f.file.type || "").startsWith("image/") || IMG_EXT.test(f.file.name));
+  if (!fresh.length) { if (list.length) toast("No images found in what was dropped"); return; }
+  for (const f of fresh) items.push({id: nextId++, file: f.file, path: f.path || f.file.name, url: URL.createObjectURL(f.file), state: "queued", ver: 0});
+  if (!items.selected) { items.selected = items[items.length - fresh.length].id; setPreview(fresh[0].file, fresh[0].path || fresh[0].file.name); }
+  toast(`Added ${fresh.length} image${fresh.length > 1 ? "s" : ""}`);
+  drawGrid(); runAll();
+}
+function markOutdated() { if (items.some(i => i.state === "done")) drawGrid(); }
+function cardHTML(it) {
+  const outdated = it.state === "done" && it.ver !== ver;
+  const st = it.state === "done" ? (outdated ? "Outdated" : `${it.w} × ${it.h}`) : it.state === "error" ? `<span class="err">${esc(it.err)}</span>` : it.state === "working" ? "Converting…" : "Queued";
+  return `<div class="card${items.selected === it.id ? " sel" : ""}" data-id="${it.id}">
+    <button class="thumb${it.state === "done" && !outdated ? "" : " pending"}" type="button" data-act="pick" aria-label="Preview ${esc(it.path)}"><img alt="" src="${it.out || it.url}"></button>
+    <div class="meta"><div class="name" title="${esc(it.path)}">${esc(it.path)}</div>
+    <div class="st"><span>${st}</span><span>${it.state === "done" ? `<button type="button" data-act="save">Save</button>` : ""}<button type="button" data-act="rm" aria-label="Remove ${esc(it.path)}">✕</button></span></div></div></div>`;
+}
+function drawGrid() {
+  $("grid").innerHTML = items.map(cardHTML).join("");
+  $("empty").style.display = items.length ? "none" : "";
+  const done = items.filter(i => i.state === "done" && i.ver === ver).length, todo = items.length - done;
+  $("bTitle").textContent = items.length ? `Batch · ${done} of ${items.length} converted` : "Batch";
+  $("prog").style.width = items.length ? (100 * done / items.length) + "%" : "0";
+  $("bRun").disabled = running || !todo; $("bRun").textContent = running ? "Converting…" : todo && done ? `Convert ${todo} remaining` : "Convert all";
+  $("bZip").disabled = !items.some(i => i.state === "done"); $("bClear").disabled = !items.length || running;
+  $("bZip").textContent = done && done < items.filter(i => i.state === "done").length ? "Download ZIP (some outdated)" : "Download ZIP";
+}
+let drawT; const drawSoon = () => { clearTimeout(drawT); drawT = setTimeout(drawGrid, 60); };
+async function runAll() {
+  if (running) return; running = true; drawGrid();
+  const e = await engine;
+  const next = () => items.find(i => i.state === "queued" || i.state === "error" && i.ver !== ver || i.state === "done" && i.ver !== ver);
+  await Promise.all(e.pool.map(async w => {
+    let it;
+    while ((it = next())) {
+      const v = ver, set = jobSettings(); it.state = "working"; it.ver = v; drawSoon();
+      try { const r = await w.run({blob: it.file, settings: set, keepAspect: W.keepAspect, scale: W.scale});
+        if (it.out) URL.revokeObjectURL(it.out);
+        Object.assign(it, {state: "done", png: r.png, w: r.w, h: r.h, out: URL.createObjectURL(r.png), scale: W.scale});
+      } catch (err) { it.state = "error"; it.err = err.message; }
+      if (!items.includes(it)) continue;
+      drawSoon();
+    }
+  }));
+  running = false; drawGrid();
+}
+const outName = it => it.path.replace(/\.[^./]+$/, "") + ".png";
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const it = items.find(i => i.id === +b.closest(".card").dataset.id); if (!it) return;
+  if (b.dataset.act === "pick") { items.selected = it.id; setPreview(it.file, it.path); drawGrid(); }
+  if (b.dataset.act === "save") saveFile(outName(it).split("/").pop(), it.png);
+  if (b.dataset.act === "rm") { items.splice(items.indexOf(it), 1); URL.revokeObjectURL(it.url); if (it.out) URL.revokeObjectURL(it.out); drawGrid(); }
+});
+$("bRun").onclick = () => { items.forEach(i => { if (i.state === "error") i.ver = 0; }); runAll(); };
+$("bClear").onclick = () => { items.forEach(i => { URL.revokeObjectURL(i.url); if (i.out) URL.revokeObjectURL(i.out); }); items.length = 0; items.selected = 0; drawGrid(); };
+$("bZip").onclick = async () => {
+  const done = items.filter(i => i.state === "done"), seen = new Map();
+  const files = done.map(it => { let n = outName(it), k = seen.get(n) || 0; seen.set(n, k + 1); if (k) n = n.replace(/\.png$/, `-${k + 1}.png`); return {name: n, blob: it.png}; });
+  $("bZip").disabled = true; const z = await makeZip(files); $("bZip").disabled = false;
+  saveFile("img2pixel.zip", z);
+};
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = ~0; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
+async function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = [], d = new Date(); let off = 0;
+  const dd = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate(), tt = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), nm = enc.encode(f.name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x800,2],[10,tt,2],[12,dd,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,nm.length,2]].forEach(([o,v,s]) => s === 4 ? h.setUint32(o,v,true) : h.setUint16(o,v,true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[12,tt,2],[14,dd,2],[16,crc,4],[20,data.length,4],[24,data.length,4],[28,nm.length,2],[42,off,4]].forEach(([o,v,s]) => s === 4 ? c.setUint32(o,v,true) : c.setUint16(o,v,true));
+    parts.push(h.buffer, nm, data); cen.push(c.buffer, nm); off += 30 + nm.length + data.length;
+  }
+  const size = cen.reduce((a, b) => a + b.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], {type: "application/zip"});
+}
+
+/* ---------- input: drag & drop (files and folders), pickers, paste ---------- */
+async function fromDataTransfer(dt) {
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return [...dt.files].map(f => ({file: f, path: f.name}));
+  const out = [];
+  async function walk(en, pre) {
+    if (en.isFile) { try { out.push({file: await new Promise((r, j) => en.file(r, j)), path: pre + en.name}); } catch (e) {} }
+    else if (en.isDirectory) { const rd = en.createReader(); let b; do { b = await new Promise((r, j) => rd.readEntries(r, j)); for (const c of b) await walk(c, pre + en.name + "/"); } while (b.length); }
+  }
+  for (const en of entries) await walk(en, "");
+  return out;
+}
+let dragDepth = 0;
+addEventListener("dragenter", e => { if ([...e.dataTransfer.types].includes("Files")) { dragDepth++; document.body.classList.add("dragging"); e.preventDefault(); } });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); addFiles(await fromDataTransfer(e.dataTransfer)); });
+addEventListener("paste", e => { const fs = [...(e.clipboardData && e.clipboardData.files || [])]; if (fs.length) addFiles(fs.map(f => ({file: f, path: f.name || "pasted.png"}))); });
+$("bAdd").onclick = () => $("fFiles").click(); $("bAddDir").onclick = () => $("fDir").click();
+$("fFiles").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, path: f.name}))); e.target.value = ""; };
+$("fDir").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, path: f.webkitRelativePath || f.name}))); e.target.value = ""; };
+
+render(); drawGrid();
+sampleScene().then(b => { if (!previewBlob) setPreview(b, "Sample scene · drop your own images to replace it"); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+dist/
+_site/
+.softlk/
+node_modules/
