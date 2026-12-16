@@ -423,11 +423,11 @@ function addFiles(list) {
 function markOutdated() { if (items.some(i => i.state === "done")) drawGrid(); }
 function cardHTML(it) {
   const outdated = it.state === "done" && it.ver !== ver;
-  const st = it.state === "done" ? (outdated ? "Outdated" : `${it.w} × ${it.h}`) : it.state === "error" ? `<span class="err">${esc(it.err)}</span>` : it.state === "working" ? "Converting…" : "Queued";
+  const st = it.state === "done" ? (outdated ? "Outdated" : `${it.w * it.scale} × ${it.h * it.scale}`) : it.state === "error" ? `<span class="err">${esc(it.err)}</span>` : it.state === "working" ? "Converting…" : "Queued";
   return `<div class="card${items.selected === it.id ? " sel" : ""}" data-id="${it.id}">
     <button class="thumb${it.state === "done" && !outdated ? "" : " pending"}" type="button" data-act="pick" aria-label="Preview ${esc(it.path)}"><img alt="" src="${it.out || it.url}"></button>
     <div class="meta"><div class="name" title="${esc(it.path)}">${esc(it.path)}</div>
-    <div class="st"><span>${st}</span><span>${it.state === "done" ? `<button type="button" data-act="save">Save</button>` : ""}<button type="button" data-act="rm" aria-label="Remove ${esc(it.path)}">✕</button></span></div></div></div>`;
+    <div class="st"><span>${st}</span><span>${it.state === "done" ? `<button type="button" data-act="save"${outdated ? " disabled title=\"Convert again to save with the current settings\"" : ""}>Save</button>` : ""}<button type="button" data-act="rm" aria-label="Remove ${esc(it.path)}">✕</button></span></div></div></div>`;
 }
 function drawGrid() {
   $("grid").innerHTML = items.map(cardHTML).join("");
@@ -436,8 +436,9 @@ function drawGrid() {
   $("bTitle").textContent = items.length ? `Batch · ${done} of ${items.length} converted` : "Batch";
   $("prog").style.width = items.length ? (100 * done / items.length) + "%" : "0";
   $("bRun").disabled = running || !todo; $("bRun").textContent = running ? "Converting…" : todo && done ? `Convert ${todo} remaining` : "Convert all";
-  $("bZip").disabled = !items.some(i => i.state === "done"); $("bClear").disabled = !items.length || running;
-  $("bZip").textContent = done && done < items.filter(i => i.state === "done").length ? "Download ZIP (some outdated)" : "Download ZIP";
+  const stale = items.some(i => i.state === "done" && i.ver !== ver);
+  $("bZip").disabled = running || stale || !items.some(i => i.state === "done"); $("bClear").disabled = !items.length || running;
+  $("bZip").title = stale ? "Convert again to download with the current settings" : "";
 }
 let drawT; const drawSoon = () => { clearTimeout(drawT); drawT = setTimeout(drawGrid, 60); };
 async function runAll() {
@@ -447,10 +448,10 @@ async function runAll() {
   await Promise.all(e.pool.map(async w => {
     let it;
     while ((it = next())) {
-      const v = ver, set = jobSettings(); it.state = "working"; it.ver = v; drawSoon();
-      try { const r = await w.run({blob: it.file, settings: set, keepAspect: W.keepAspect, scale: W.scale});
+      const v = ver, set = jobSettings(), k = W.scale; it.state = "working"; it.ver = v; drawSoon();
+      try { const r = await w.run({blob: it.file, settings: set, keepAspect: W.keepAspect, scale: k});
         if (it.out) URL.revokeObjectURL(it.out);
-        Object.assign(it, {state: "done", png: r.png, w: r.w, h: r.h, out: URL.createObjectURL(r.png), scale: W.scale});
+        Object.assign(it, {state: "done", png: r.png, w: r.w, h: r.h, out: URL.createObjectURL(r.png), scale: Math.max(1, k | 0)});
       } catch (err) { it.state = "error"; it.err = err.message; }
       if (!items.includes(it)) continue;
       drawSoon();
