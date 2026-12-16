@@ -47,6 +47,7 @@ header button:hover{border-color:#fff;background:rgba(255,255,255,.12)}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
 input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 input[type=number]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;text-align:right}
+input[type=number][aria-invalid=true]{border-color:var(--accent);outline-color:var(--accent)}
 select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{flex:1;border:0;border-radius:0;justify-content:center;padding:0 8px}
@@ -233,10 +234,24 @@ function ctlHTML(c, i) {
   if (c.t === "check") return `<label class="check"><input type="checkbox" id="${id}" data-k="${c.k}"${v ? " checked" : ""}>${c.l}</label>`;
   const st = c.step || 1;
   return `<div class="row"><label for="${id}">${c.l}</label><div class="pair"><input type="range" id="${id}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${st}" value="${v}">
-    <input type="number" aria-label="${c.l}" data-k="${c.k}" min="${c.min}" step="${st}" value="${+(+v).toFixed(4)}"></div>${hint}</div>`;
+    <input type="number" aria-label="${c.l}" data-k="${c.k}" min="${c.min}" max="${nmax(c)}" step="${st}" value="${+(+v).toFixed(4)}"></div>${hint}</div>`;
 }
 const allCtl = () => TABS.flatMap(t => t[2] || []);
-const findCtl = k => allCtl().find(c => c.k === k);
+const findCtl = k => allCtl().find(c => c.k === k) || {k, min: 1, max: 256};
+// Typed sizes may go past the slider, up to 4096.
+const nmax = c => c.k.startsWith("size_absolute") ? 4096 : c.max;
+// Clamp to the control's range and snap to its step.
+const fit = (c, v) => { const st = c.step || 1; v = Math.max(c.min, Math.min(nmax(c), v)); return +(c.min + Math.round((v - c.min) / st) * st).toFixed(4); };
+// Repair numbers from localStorage or a preset file; anything unparseable falls back to the default.
+function sanitize() {
+  const web = freshWeb();
+  for (const c of [...allCtl(), findCtl("dither_palette_colors")]) {
+    if (c.t) continue;
+    const o = c.web ? W : S, v = +o[c.k];
+    o[c.k] = Number.isFinite(v) ? fit(c, v) : c.web ? web[c.k] : DEF[c.k];
+  }
+}
+sanitize();
 function palHTML() {
   const n = S.dither_palette_colors, cols = (W.gen && genPal ? genPal : S.dither_palette).slice(0, n);
   return `<div class="row"><label for="c_pal">Palette</label><select id="c_pal">${PALS.map(p => `<option${p[0] === W.palName ? " selected" : ""}>${esc(p[0])}</option>`).join("")}
@@ -260,22 +275,33 @@ function stripe() {
   $("stripe").innerHTML = cols.map(u => `<i style="background:${u2css(u)}"></i>`).join("");
 }
 function changed(rerender) { ver++; markOutdated(); schedulePreview(); persist(); rerender ? render() : stripe(); }
-function setVal(k, v, rerender) { const c = findCtl(k); if (c && c.web) W[k] = v; else S[k] = v; changed(rerender); }
+function setVal(k, v, rerender) { const c = findCtl(k); if (c.web) W[k] = v; else S[k] = v; changed(rerender); }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); } });
 $("ctl").addEventListener("input", e => {
   const el = e.target, k = el.dataset.k; if (!k) return;
   if (el.type === "checkbox") return setVal(k, el.checked, true);
   if (el.tagName === "SELECT") return setVal(k, +el.value, true);
-  let v = +el.value; if (!isFinite(v)) return;
-  const c = findCtl(k) || {min:1, max:256};
-  if (el.type === "number") v = Math.max(c.min, Math.min(k.startsWith("size_absolute") ? 4096 : c.max, v));
-  const sib = el.closest(".pair").querySelector(el.type === "range" ? "input[type=number]" : "input[type=range]");
-  sib.value = el.type === "range" ? +v.toFixed(4) : v;
-  setVal(k, v, false);
+  // While typing, only apply values that are already valid; "change" (blur/Enter) repairs the rest.
+  const c = findCtl(k), v = el.value.trim() === "" ? NaN : +el.value;
+  if (el.type === "number") {
+    const ok = Number.isFinite(v) && fit(c, v) === v;
+    if (!ok) return el.setAttribute("aria-invalid", "true");
+    el.removeAttribute("aria-invalid");
+  }
+  setNum(el, c, v);
 });
+function setNum(el, c, v) {
+  const sib = el.closest(".pair").querySelector(el.type === "range" ? "input[type=number]" : "input[type=range]");
+  sib.value = v; if (sib.type === "number") sib.removeAttribute("aria-invalid");
+  if (v !== get(c)) setVal(c.k, v, false);
+}
 $("ctl").addEventListener("change", e => {
   const el = e.target;
   if (el.id === "c_pal") { const p = PALS.find(p => p[0] === el.value); if (p) { S.dither_palette = pad256(palFrom(p[1])); S.dither_palette_colors = p[1].length/6; W.palName = p[0]; changed(true); } }
+  if (el.type === "number" && el.dataset.k) {
+    const c = findCtl(el.dataset.k), n = el.value.trim() === "" ? NaN : +el.value, v = Number.isFinite(n) ? fit(c, n) : +get(c);
+    el.value = v; el.removeAttribute("aria-invalid"); setNum(el, c, v);
+  }
   if (el.dataset.k === "dither_palette_colors") render();
 });
 $("ctl").addEventListener("click", e => {
@@ -318,6 +344,7 @@ $("fPreset").addEventListener("change", async e => {
     for (const k of Object.keys(DEF)) if (k in j) S[k] = typeof DEF[k] === "boolean" ? !!j[k] : +j[k];
     if (Array.isArray(j.dither_palette)) S.dither_palette = pad256(j.dither_palette.map(n => n >>> 0));
     if ("size_absolute_y" in j) W.keepAspect = false;
+    sanitize();
     W.palName = f.name + " palette"; W.gen = false;
     changed(true); toast("Preset loaded: " + f.name);
   } catch (err) { toast("That file isn't a valid img2pixel preset"); }
@@ -363,6 +390,7 @@ engine.catch(e => toast("Couldn't start WebAssembly: " + e.message));
 const jobSettings = () => ({...S, generate_palette: W.gen ? 1 : 0, seed: 1});
 
 /* ---------- preview ---------- */
+const SAMPLE_NAME = "Sample scene · drop your own images to replace it";
 let previewBlob = null, previewName = "", previewT, previewBusy = false, previewAgain = false, genPal = null, ver = 1, inUrl = null;
 function setPreview(blob, name) {
   previewBlob = blob; previewName = name;
@@ -459,16 +487,23 @@ async function runAll() {
   }));
   running = false; drawGrid();
 }
+// Preview another image when the selected one goes away: the one that took its place, else the sample scene.
+function reselect(at) {
+  const it = items[Math.min(at, items.length - 1)];
+  if (it) { items.selected = it.id; setPreview(it.file, it.path); }
+  else { items.selected = 0; sampleScene().then(b => { if (!items.length) setPreview(b, SAMPLE_NAME); }); }
+}
 const outName = it => it.path.replace(/\.[^./]+$/, "") + ".png";
 $("grid").addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const it = items.find(i => i.id === +b.closest(".card").dataset.id); if (!it) return;
   if (b.dataset.act === "pick") { items.selected = it.id; setPreview(it.file, it.path); drawGrid(); }
   if (b.dataset.act === "save") saveFile(outName(it).split("/").pop(), it.png);
-  if (b.dataset.act === "rm") { items.splice(items.indexOf(it), 1); URL.revokeObjectURL(it.url); if (it.out) URL.revokeObjectURL(it.out); drawGrid(); }
+  if (b.dataset.act === "rm") { const at = items.indexOf(it); items.splice(at, 1); URL.revokeObjectURL(it.url); if (it.out) URL.revokeObjectURL(it.out);
+    if (items.selected === it.id) reselect(at); drawGrid(); }
 });
 $("bRun").onclick = () => { items.forEach(i => { if (i.state === "error") i.ver = 0; }); runAll(); };
-$("bClear").onclick = () => { items.forEach(i => { URL.revokeObjectURL(i.url); if (i.out) URL.revokeObjectURL(i.out); }); items.length = 0; items.selected = 0; drawGrid(); };
+$("bClear").onclick = () => { items.forEach(i => { URL.revokeObjectURL(i.url); if (i.out) URL.revokeObjectURL(i.out); }); items.length = 0; reselect(0); drawGrid(); };
 $("bZip").onclick = async () => {
   const done = items.filter(i => i.state === "done"), seen = new Map();
   const files = done.map(it => { let n = outName(it), k = seen.get(n) || 0; seen.set(n, k + 1); if (k) n = n.replace(/\.png$/, `-${k + 1}.png`); return {name: n, blob: it.png}; });
@@ -516,7 +551,7 @@ $("fFiles").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, p
 $("fDir").onchange = e => { addFiles([...e.target.files].map(f => ({file: f, path: f.webkitRelativePath || f.name}))); e.target.value = ""; };
 
 render(); drawGrid();
-sampleScene().then(b => { if (!previewBlob) setPreview(b, "Sample scene · drop your own images to replace it"); });
+sampleScene().then(b => { if (!previewBlob) setPreview(b, SAMPLE_NAME); });
 }
 </script>
 </body>
